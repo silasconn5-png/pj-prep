@@ -326,14 +326,21 @@ function openSheet({ title, left, right, body, foot, flush, onClose }) {
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("open")));
   const s = { el, onClose };
   sheets.push(s);
-  history.pushState({ sheet: sheets.length }, "");
+  if (histOK) { try { history.pushState({ sheet: sheets.length }, ""); } catch (e) { histOK = false; } }
   document.body.style.overflow = "hidden";
   return s;
 }
-function closeSheets(n = 1) { n = Math.min(n, sheets.length); if (n > 0) history.go(-n); }
+// Sheets use browser history (so Android's back button closes them) where the frame allows it.
+let histOK = true;
+function closeSheets(n = 1) {
+  n = Math.min(n, sheets.length);
+  if (n <= 0) return;
+  if (histOK) { try { history.go(-n); return; } catch (e) { histOK = false; } }
+  popSheetsTo(sheets.length - n);
+}
 function closeAllSheets() { closeSheets(sheets.length); }
-window.addEventListener("popstate", () => {
-  const depth = (history.state && history.state.sheet) || 0;
+window.addEventListener("popstate", () => popSheetsTo((history.state && history.state.sheet) || 0));
+function popSheetsTo(depth) {
   while (sheets.length > depth) {
     const s = sheets.pop();
     s.el.classList.remove("open");
@@ -341,8 +348,8 @@ window.addEventListener("popstate", () => {
     if (s.onClose) s.onClose();
   }
   if (!sheets.length) document.body.style.overflow = "";
-});
-if (history.state && history.state.sheet) history.replaceState(null, "");
+}
+try { if (history.state && history.state.sheet) history.replaceState(null, ""); } catch (e) { histOK = false; }
 
 function autosize(el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; }
 
